@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">AutoFlow Recorder</string>
+    <string name="accessibility_service_description">يسجل ضغطاتك وسحباتك داخل جهازك بعد موافقتك، ثم يعيد تنفيذها محليًا لمساعدتك في المهام اليومية.</string>
+</resources>
