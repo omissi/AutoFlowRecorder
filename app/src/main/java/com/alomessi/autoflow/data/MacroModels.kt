@@ -10,7 +10,8 @@ data class MacroStep(
     val endX: Float,
     val endY: Float,
     val durationMs: Long,
-    val delayBeforeMs: Long
+    val delayBeforeMs: Long,
+    val text: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("type", type)
@@ -20,10 +21,12 @@ data class MacroStep(
         .put("endY", endY.toDouble())
         .put("durationMs", durationMs)
         .put("delayBeforeMs", delayBeforeMs)
+        .put("text", text)
 
     companion object {
         const val TYPE_TAP = "tap"
         const val TYPE_SWIPE = "swipe"
+        const val TYPE_TEXT = "text"
 
         fun fromJson(json: JSONObject): MacroStep = MacroStep(
             type = json.optString("type", TYPE_TAP),
@@ -32,7 +35,8 @@ data class MacroStep(
             endX = json.optDouble("endX", 0.0).toFloat(),
             endY = json.optDouble("endY", 0.0).toFloat(),
             durationMs = json.optLong("durationMs", 80L).coerceAtLeast(1L),
-            delayBeforeMs = json.optLong("delayBeforeMs", 250L).coerceAtLeast(0L)
+            delayBeforeMs = json.optLong("delayBeforeMs", 250L).coerceAtLeast(0L),
+            text = json.optString("text", "")
         )
     }
 }

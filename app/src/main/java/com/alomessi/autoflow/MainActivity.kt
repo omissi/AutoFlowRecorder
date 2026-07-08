@@ -3,7 +3,6 @@ package com.alomessi.autoflow
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -106,12 +105,10 @@ fun HomeScreen() {
     var targetPackage by remember { mutableStateOf("") }
     var showPicker by remember { mutableStateOf(false) }
     var launcherApps by remember { mutableStateOf(emptyList<LauncherApp>()) }
-    var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var accessibilityGranted by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
 
     fun refresh() {
         macros = repository.getAll()
-        overlayGranted = Settings.canDrawOverlays(context)
         accessibilityGranted = isAccessibilityServiceEnabled(context)
     }
 
@@ -147,9 +144,7 @@ fun HomeScreen() {
             item {
                 PermissionsCard(
                     accessibilityGranted = accessibilityGranted,
-                    overlayGranted = overlayGranted,
                     onOpenAccessibility = { openAccessibilitySettings(context) },
-                    onOpenOverlay = { openOverlaySettings(context) }
                 )
             }
             item {
@@ -159,7 +154,7 @@ fun HomeScreen() {
                     onNameChange = { macroName = it },
                     onTargetPackageChange = { targetPackage = it },
                     onPickApp = { showPicker = true },
-                    canRecord = accessibilityGranted && overlayGranted,
+                    canRecord = accessibilityGranted,
                     onStartRecording = {
                         val id = System.currentTimeMillis()
                         val intent = Intent(AutoFlowAccessibilityService.ACTION_START_RECORDING)
@@ -250,9 +245,7 @@ fun HeaderCard() {
 @Composable
 fun PermissionsCard(
     accessibilityGranted: Boolean,
-    overlayGranted: Boolean,
-    onOpenAccessibility: () -> Unit,
-    onOpenOverlay: () -> Unit
+    onOpenAccessibility: () -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF182234)),
@@ -261,14 +254,17 @@ fun PermissionsCard(
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("الأذونات المطلوبة", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             PermissionRow("Accessibility Service", accessibilityGranted)
-            PermissionRow("الظهور فوق التطبيقات", overlayGranted)
+            PermissionRow("Floating Indicator", accessibilityGranted)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onOpenAccessibility, modifier = Modifier.weight(1f)) {
                     Text("تفعيل Accessibility")
                 }
-                OutlinedButton(onClick = onOpenOverlay, modifier = Modifier.weight(1f)) {
-                    Text("تفعيل Overlay")
-                }
+                Text(
+                    text = "V5 لا يحتاج Overlay منفصل؛ الفقاعة تعمل من خدمة Accessibility بدون تجميد.",
+                    color = Color(0xFFCBD5E1),
+                    modifier = Modifier.weight(1f),
+                    fontSize = 12.sp
+                )
             }
         }
     }
@@ -333,7 +329,7 @@ fun RecorderCard(
                 }
             }
             if (!canRecord) {
-                Text("فعّل الأذونات أولًا حتى يعمل التسجيل والتنفيذ.", color = Color(0xFFFCA5A5), fontSize = 13.sp)
+                Text("فعّل Accessibility فقط حتى يعمل التسجيل والتنفيذ.", color = Color(0xFFFCA5A5), fontSize = 13.sp)
             }
         }
     }
@@ -389,7 +385,7 @@ fun SafetyNotesCard() {
             Text("ملاحظات تشغيل مهمة", color = Color.White, fontWeight = FontWeight.Bold)
             Text("• التطبيق يعمل محليًا ولا يستخدم الإنترنت.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
             Text("• لا تسجل خطوات إدخال كلمات مرور أو بيانات حساسة.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
-            Text("• أثناء التسجيل يظهر شريط إيقاف وحفظ أعلى الشاشة.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+            Text("• V5 يستخدم تسجيل خفيف بدون طبقة لمس كاملة، ويظهر مؤشر دائري صغير فقط.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
         }
     }
 }
@@ -443,14 +439,6 @@ fun isAccessibilityServiceEnabled(context: Context): Boolean {
 
 fun openAccessibilitySettings(context: Context) {
     context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-}
-
-fun openOverlaySettings(context: Context) {
-    val intent = Intent(
-        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-        Uri.parse("package:${context.packageName}")
-    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    context.startActivity(intent)
 }
 
 fun formatDate(time: Long): String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(time))

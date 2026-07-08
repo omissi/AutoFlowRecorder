@@ -4,15 +4,12 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
 import kotlin.math.roundToInt
 
-/**
- * Small non-touchable floating indicator used while a saved macro is being executed.
- */
+/** Small non-touchable floating indicator used while a saved macro is being executed. */
 class FloatingStatusOverlay(private val context: Context) {
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private var view: TextView? = null
@@ -22,8 +19,9 @@ class FloatingStatusOverlay(private val context: Context) {
         val bubble = TextView(context).apply {
             this.text = text
             gravity = Gravity.CENTER
-            textSize = 10f
-            setTextColor(Color.argb(215, 255, 255, 255))
+            textSize = 9f
+            alpha = 0.62f
+            setTextColor(Color.argb(220, 255, 255, 255))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.argb(115, 15, 23, 42))
@@ -33,22 +31,17 @@ class FloatingStatusOverlay(private val context: Context) {
         }
 
         val params = WindowManager.LayoutParams(
-            dp(54),
-            dp(54),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            } else {
-                @Suppress("DEPRECATION")
-                WindowManager.LayoutParams.TYPE_PHONE
-            },
+            dp(46),
+            dp(46),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            y = dp(92)
-            x = dp(14)
+            y = dp(86)
+            x = dp(12)
         }
 
         view = bubble
