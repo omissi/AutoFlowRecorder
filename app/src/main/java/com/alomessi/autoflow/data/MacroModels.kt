@@ -11,7 +11,19 @@ data class MacroStep(
     val endY: Float,
     val durationMs: Long,
     val delayBeforeMs: Long,
-    val text: String = ""
+    val text: String = "",
+    val packageName: String = "",
+    val className: String = "",
+    val viewId: String = "",
+    val nodeText: String = "",
+    val contentDescription: String = "",
+    val boundsLeft: Int = 0,
+    val boundsTop: Int = 0,
+    val boundsRight: Int = 0,
+    val boundsBottom: Int = 0,
+    val screenWidth: Int = 0,
+    val screenHeight: Int = 0,
+    val semanticAction: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("type", type)
@@ -22,11 +34,34 @@ data class MacroStep(
         .put("durationMs", durationMs)
         .put("delayBeforeMs", delayBeforeMs)
         .put("text", text)
+        .put("packageName", packageName)
+        .put("className", className)
+        .put("viewId", viewId)
+        .put("nodeText", nodeText)
+        .put("contentDescription", contentDescription)
+        .put("boundsLeft", boundsLeft)
+        .put("boundsTop", boundsTop)
+        .put("boundsRight", boundsRight)
+        .put("boundsBottom", boundsBottom)
+        .put("screenWidth", screenWidth)
+        .put("screenHeight", screenHeight)
+        .put("semanticAction", semanticAction)
 
     companion object {
+        const val TYPE_LAUNCH = "launch"
         const val TYPE_TAP = "tap"
+        const val TYPE_LONG_TAP = "longTap"
         const val TYPE_SWIPE = "swipe"
         const val TYPE_TEXT = "text"
+        const val TYPE_WAIT = "wait"
+
+        const val ACTION_CLICK = "click"
+        const val ACTION_LONG_CLICK = "longClick"
+        const val ACTION_SCROLL_FORWARD = "scrollForward"
+        const val ACTION_SCROLL_BACKWARD = "scrollBackward"
+        const val ACTION_SCROLL_LEFT = "scrollLeft"
+        const val ACTION_SCROLL_RIGHT = "scrollRight"
+        const val ACTION_SET_TEXT = "setText"
 
         fun fromJson(json: JSONObject): MacroStep = MacroStep(
             type = json.optString("type", TYPE_TAP),
@@ -36,7 +71,19 @@ data class MacroStep(
             endY = json.optDouble("endY", 0.0).toFloat(),
             durationMs = json.optLong("durationMs", 80L).coerceAtLeast(1L),
             delayBeforeMs = json.optLong("delayBeforeMs", 250L).coerceAtLeast(0L),
-            text = json.optString("text", "")
+            text = json.optString("text", ""),
+            packageName = json.optString("packageName", ""),
+            className = json.optString("className", ""),
+            viewId = json.optString("viewId", ""),
+            nodeText = json.optString("nodeText", ""),
+            contentDescription = json.optString("contentDescription", ""),
+            boundsLeft = json.optInt("boundsLeft", 0),
+            boundsTop = json.optInt("boundsTop", 0),
+            boundsRight = json.optInt("boundsRight", 0),
+            boundsBottom = json.optInt("boundsBottom", 0),
+            screenWidth = json.optInt("screenWidth", 0),
+            screenHeight = json.optInt("screenHeight", 0),
+            semanticAction = json.optString("semanticAction", "")
         )
     }
 }
@@ -48,19 +95,15 @@ data class Macro(
     val createdAt: Long,
     val steps: List<MacroStep>
 ) {
-    fun toJson(): JSONObject {
-        val stepsArray = JSONArray()
-        steps.forEach { stepsArray.put(it.toJson()) }
-        return JSONObject()
-            .put("id", id)
-            .put("name", name)
-            .put("targetPackage", targetPackage)
-            .put("createdAt", createdAt)
-            .put("steps", stepsArray)
-    }
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("targetPackage", targetPackage)
+        .put("createdAt", createdAt)
+        .put("steps", JSONArray().apply { steps.forEach { put(it.toJson()) } })
 
     companion object {
-        fun empty(name: String, targetPackage: String): Macro = Macro(
+        fun create(name: String, targetPackage: String): Macro = Macro(
             id = System.currentTimeMillis(),
             name = name.ifBlank { "مهمة جديدة" },
             targetPackage = targetPackage.trim(),
