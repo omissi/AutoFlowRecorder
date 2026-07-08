@@ -22,8 +22,10 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var repository: MacroRepository
     private var overlayRecorder: OverlayRecorder? = null
+    private var statusOverlay: FloatingStatusOverlay? = null
     private var currentMacro: Macro? = null
     private val recordedSteps = mutableListOf<MacroStep>()
+    private var receiverRegistered = false
 
     private val commandReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -38,11 +40,33 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     override fun onCreate() {
         super.onCreate()
         repository = MacroRepository(this)
+        statusOverlay = FloatingStatusOverlay(this)
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        registerCommandReceiverIfNeeded()
+        toast("تم تفعيل خدمة AutoFlow")
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+
+    override fun onInterrupt() = Unit
+
+    override fun onDestroy() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(commandReceiver) }
+            receiverRegistered = false
+        }
+        stopRecording(save = false)
+        statusOverlay?.remove()
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    private fun registerCommandReceiverIfNeeded() {
+        if (receiverRegistered) return
         val filter = IntentFilter().apply {
             addAction(ACTION_START_RECORDING)
             addAction(ACTION_STOP_RECORDING)
@@ -54,18 +78,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             @Suppress("DEPRECATION")
             registerReceiver(commandReceiver, filter)
         }
-        toast("تم تفعيل خدمة AutoFlow")
-    }
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
-
-    override fun onInterrupt() = Unit
-
-    override fun onDestroy() {
-        runCatching { unregisterReceiver(commandReceiver) }
-        stopRecording(save = false)
-        if (instance === this) instance = null
-        super.onDestroy()
+        receiverRegistered = true
     }
 
     private fun startRecording(intent: Intent) {
@@ -73,6 +86,10 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             toast("يجب تفعيل إذن الظهور فوق التطبيقات أولًا")
             return
         }
+
+        stopRecording(save = false)
+        statusOverlay?.remove()
+
         val id = intent.getLongExtra(EXTRA_MACRO_ID, System.currentTimeMillis())
         val name = intent.getStringExtra(EXTRA_MACRO_NAME).orEmpty().ifBlank { "مهمة جديدة" }
         val targetPackage = intent.getStringExtra(EXTRA_TARGET_PACKAGE).orEmpty().trim()
@@ -83,15 +100,20 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             launchTargetPackage(targetPackage)
         }
 
+        // The service is already running in the background. The transparent overlay stays active
+        // over other apps so touches can be recorded while the user works normally.
         mainHandler.postDelayed({
             overlayRecorder?.remove()
             overlayRecorder = OverlayRecorder(
                 service = this,
                 onStepCaptured = ::onStepCaptured,
                 onStop = { stopRecording(save = true) }
-            ).also { it.show() }
-            toast("بدأ تسجيل المهمة")
-        }, 800L)
+            ).also {
+                it.show()
+                it.updateCounter(0)
+            }
+            toast("بدأ تسجيل المهمة في الخلفية")
+        }, 900L)
     }
 
     private fun stopRecording(save: Boolean) {
@@ -110,7 +132,18 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     private fun onStepCaptured(step: MacroStep, onDone: () -> Unit) {
         recordedSteps.add(step)
         overlayRecorder?.updateCounter(recordedSteps.size)
-        dispatchStep(step, onCompleted = onDone, onCancelled = onDone)
+        overlayRecorder?.setDispatchingState(true)
+        dispatchStep(
+            step = step,
+            onCompleted = {
+                overlayRecorder?.setDispatchingState(false)
+                onDone()
+            },
+            onCancelled = {
+                overlayRecorder?.setDispatchingState(false)
+                onDone()
+            }
+        )
     }
 
     private fun runMacro(macroId: Long) {
@@ -123,8 +156,20 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             toast("هذه المهمة لا تحتوي على خطوات مسجلة")
             return
         }
+        if (!Settings.canDrawOverlays(this)) {
+            toast("فعّل إذن الظهور فوق التطبيقات لعرض مؤشر التنفيذ")
+        }
+
+        overlayRecorder?.remove()
+        currentMacro = null
+        recordedSteps.clear()
+
         if (macro.targetPackage.isNotBlank()) {
             launchTargetPackage(macro.targetPackage)
+        }
+
+        if (Settings.canDrawOverlays(this)) {
+            statusOverlay?.show("RUN\n0/${macro.steps.size}")
         }
         toast("بدء تنفيذ: ${macro.name}")
         mainHandler.postDelayed({ runStepsSequentially(macro.steps, index = 0) }, 1200L)
@@ -132,9 +177,13 @@ class AutoFlowAccessibilityService : AccessibilityService() {
 
     private fun runStepsSequentially(steps: List<MacroStep>, index: Int) {
         if (index >= steps.size) {
+            statusOverlay?.update("OK\n${steps.size}/${steps.size}")
+            mainHandler.postDelayed({ statusOverlay?.remove() }, 700L)
             toast("تم تنفيذ المهمة")
             return
         }
+
+        statusOverlay?.update("RUN\n${index + 1}/${steps.size}")
         val step = steps[index]
         mainHandler.postDelayed({
             dispatchStep(

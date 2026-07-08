@@ -31,3 +31,16 @@
 - لا تسجل كلمات مرور أو بيانات حساسة.
 - بعض التطبيقات البنكية أو المحمية قد تمنع الأتمتة.
 - التطبيق مخصص للاستخدام الشخصي وليس للنشر على Google Play.
+
+## V3 build fix
+
+This version adds `gradle.properties` with `android.useAndroidX=true`, which is required for Jetpack Compose and AndroidX libraries.
+
+## Background recording indicator
+
+Recording is handled by an AccessibilityService plus a very transparent overlay. A small circular floating indicator appears over apps:
+
+- `REC` means recording is active.
+- The number below `REC` is the number of captured steps.
+- Tap the circle to stop and save.
+- During playback, `RUN` shows the current executed step count.
