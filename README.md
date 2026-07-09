@@ -1,35 +1,36 @@
-# AutoFlow Recorder V7 - Precision Hybrid Recorder
+# AutoFlow Recorder V8
 
-تطبيق Android خاص للاستخدام الشخصي لتسجيل وتنفيذ خطوات الأتمتة اليومية على الهاتف.
+تطبيق Android شخصي للأتمتة اليومية باستخدام Kotlin + Jetpack Compose + AccessibilityService.
 
-## أهم تعديلات V7
+## V8 Precision Hybrid Mode
 
-- تسجيل الضغطات من مصدر الحدث نفسه وليس دائمًا من الأب clickable، وهذا يحسن النقر على الأيقونات الفرعية مثل Play/Favorite/Back داخل المشغلات.
-- تنفيذ النقرات بإحداثيات العنصر الحالي أولًا عبر dispatchGesture ثم fallback إلى ACTION_CLICK.
-- دعم Long Click.
-- دعم السحب والتمرير مع repeatCount للحركات المتتالية.
-- دعم عناصر Progress/SeekBar عند توفر RangeInfo و ACTION_SET_PROGRESS.
-- دعم كتابة النصوص عبر ACTION_SET_TEXT.
-- لا توجد طبقة Overlay كاملة فوق الشاشة، فقط فقاعة صغيرة للإيقاف، حتى لا تتجمد الشاشة.
-- minSdk = 24 لأن dispatchGesture مدعوم من Android 7.0 وما بعده.
+هذه النسخة تستخدم أسلوب Hybrid Auto Mode:
+
+- تسجيل العنصر الفعلي عبر Accessibility Node.
+- حفظ viewId / text / contentDescription / className / parent / bounds.
+- حفظ إحداثيات fallback من Bounds عند تعذر العثور على العنصر.
+- تنفيذ ACTION_CLICK للأزرار والقوائم والملفات والمشغلات عندما يكون العنصر واضحًا.
+- تنفيذ dispatchGesture كخطة بديلة للنقر والسحب.
+- انتظار ظهور العنصر قبل تنفيذ الخطوة حتى لا يتم تخطي النقرات بسبب بطء فتح الشاشة.
+- دعم السحب عبر scroll events و gestures.
+- دعم السلايدات / SeekBar عبر ACTION_SET_PROGRESS عند توفرها.
+- يعمل بدون طبقة شفافة على كامل الشاشة حتى لا يسبب تجميد أو ثقل في الكيبورد.
+- يستخدم فقاعة صغيرة TYPE_ACCESSIBILITY_OVERLAY للإيقاف فقط.
+
+## التوافق
+
+- Android 7.0 API 24 فما فوق.
+- compileSdk 35 / targetSdk 35 / minSdk 24.
+- لا يحتاج إنترنت ولا سيرفر.
+- يحتاج تفعيل Accessibility Service.
 
 ## ملاحظة تقنية مهمة
 
-Android لا يسمح لتطبيق عادي بدون Root/Shizuku بتسجيل اللمس الخام 100% من النظام دون اعتراض الشاشة. لذلك يستخدم V7 أسلوب Hybrid:
-
-1. Accessibility node selectors.
-2. إحداثيات العنصر الحالي.
-3. fallback إلى ACTION_CLICK/ACTION_SCROLL/ACTION_SET_TEXT.
-
-هذا هو أفضل مسار عملي لتطبيق APK عادي يعمل بدون Root وبدون تجميد.
+بدون Root أو Shizuku لا يسمح Android لتطبيق عادي بتسجيل اللمس الخام 100% من النظام بدون اعتراض الشاشة. لذلك V8 يستخدم أفضل طريقة آمنة ومستقرة: Accessibility Node + Coordinate fallback + Gesture Replay.
 
 ## البناء
 
-```bash
-gradle clean :app:assembleDebug --stacktrace --no-configuration-cache
-```
+يتم البناء عبر GitHub Actions من الملف:
 
-## بعد التثبيت
+.github/workflows/android-build.yml
 
-- أوقف خدمة Accessibility ثم شغلها من جديد.
-- احذف المهام القديمة وسجل مهام جديدة، لأن V7 يخزن بيانات selector أوسع من الإصدارات السابقة.

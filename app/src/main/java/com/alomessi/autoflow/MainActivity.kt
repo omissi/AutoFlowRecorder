@@ -236,7 +236,7 @@ fun HeaderCard() {
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("AutoFlow Recorder", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-                Text("V7 تسجيل ذكي للنقرات والسحب والمشغلات", color = Color(0xFFD1D5DB), fontSize = 14.sp)
+                Text("V8 هجين: ذكي + إحداثيات + انتظار الشاشات", color = Color(0xFFD1D5DB), fontSize = 14.sp)
             }
         }
     }
@@ -260,7 +260,7 @@ fun PermissionsCard(
                     Text("تفعيل Accessibility")
                 }
                 Text(
-                    text = "V7 لا يستخدم طبقة حجب؛ فقاعة صغيرة فقط للإيقاف وتسجيل أدق للأيقونات والسلايدات.",
+                    text = "V8 يعمل بفقاعة صغيرة فقط، بدون حجب الشاشة، مع Hybrid Replay للأزرار والملفات والمشغلات والسلايدات.",
                     color = Color(0xFFCBD5E1),
                     modifier = Modifier.weight(1f),
                     fontSize = 12.sp
@@ -373,7 +373,7 @@ fun EmptyMacrosCard() {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182234)), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("لا توجد مهام بعد", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("اختر التطبيق المستهدف، اضغط بدء التسجيل، نفذ خطواتك، ثم اضغط إيقاف وحفظ من الشريط العلوي.", color = Color(0xFFCBD5E1))
+            Text("اختر التطبيق المستهدف، اضغط بدء التسجيل، نفذ خطواتك، ثم اضغط فقاعة REC لإيقاف وحفظ المهمة.", color = Color(0xFFCBD5E1))
         }
     }
 }
@@ -385,7 +385,7 @@ fun SafetyNotesCard() {
             Text("ملاحظات تشغيل مهمة", color = Color.White, fontWeight = FontWeight.Bold)
             Text("• التطبيق يعمل محليًا ولا يستخدم الإنترنت.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
             Text("• لا تسجل خطوات إدخال كلمات مرور أو بيانات حساسة.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
-            Text("• V7 يستخدم Hybrid Recorder: عناصر Accessibility + إحداثيات العنصر + تنفيذ gestures عند الحاجة.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+            Text("• V8 يستخدم Hybrid Auto Mode: عنصر Accessibility + Bounds + Coordinate fallback + انتظار ظهور الشاشة قبل كل خطوة.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
         }
     }
 }

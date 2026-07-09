@@ -109,8 +109,9 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     private fun baseServiceInfo(): AccessibilityServiceInfo {
         val info = serviceInfo ?: AccessibilityServiceInfo()
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-        info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        info.notificationTimeout = 35L
+        info.flags = AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+            AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+        info.notificationTimeout = 18L
         info.packageNames = null
         return info
     }
@@ -130,7 +131,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
                 AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED or
                 AccessibilityEvent.TYPE_VIEW_SELECTED or
                 AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
-            notificationTimeout = 30L
+            notificationTimeout = 18L
             packageNames = if (targetPackage.isBlank()) null else arrayOf(targetPackage)
         }
     }
@@ -140,7 +141,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                 AccessibilityEvent.TYPE_VIEW_CLICKED or
                 AccessibilityEvent.TYPE_VIEW_SCROLLED
-            notificationTimeout = 60L
+            notificationTimeout = 35L
             packageNames = if (targetPackage.isBlank()) null else arrayOf(targetPackage)
         }
     }
@@ -170,7 +171,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
                 it.show()
                 it.updateCounter(0)
             }
-            toast("بدأ تسجيل V7 عالي الدقة بدون طبقة حجب")
+            toast("بدأ تسجيل V8 الهجين: ذكي + إحداثيات + انتظار الشاشات")
         }, 450L)
     }
 
@@ -505,36 +506,45 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             MacroStep.TYPE_PROGRESS -> performProgressStep(step, onDone)
             MacroStep.TYPE_LONG_TAP -> performTapStep(step, longTap = true, onDone = onDone)
             MacroStep.TYPE_TAP -> performTapStep(step, longTap = false, onDone = onDone)
+            MacroStep.TYPE_WAIT -> mainHandler.postDelayed(onDone, step.durationMs.coerceAtLeast(120L))
             else -> onDone()
         }
     }
 
     private fun performTapStep(step: MacroStep, longTap: Boolean, onDone: () -> Unit) {
-        val root = rootInActiveWindow
-        val node = findBestNode(root, step.selector)
-        val targetPoint = node?.safeBounds()?.takeIf { it.isUseful() }?.let { rect ->
-            val old = step.selector.oldBounds()
-            if (old.isUseful()) remapPoint(old, rect, step.startX, step.startY) else Pair(rect.centerX().toFloat(), rect.centerY().toFloat())
-        } ?: Pair(step.startX, step.startY)
+        findBestNodeWithRetry(step.selector, timeoutMs = 1200L) { node ->
+            val targetPoint = node?.safeBounds()?.takeIf { it.isUseful() }?.let { rect ->
+                val old = step.selector.oldBounds()
+                if (old.isUseful()) remapPoint(old, rect, step.startX, step.startY)
+                else Pair(rect.centerX().toFloat(), rect.centerY().toFloat())
+            } ?: Pair(step.startX, step.startY)
 
-        val coordinateStep = step.copy(
-            startX = targetPoint.first,
-            startY = targetPoint.second,
-            endX = targetPoint.first,
-            endY = targetPoint.second,
-            durationMs = if (longTap) 650L else step.durationMs.coerceIn(45L, 160L)
-        )
+            val coordinateStep = step.copy(
+                startX = targetPoint.first,
+                startY = targetPoint.second,
+                endX = targetPoint.first,
+                endY = targetPoint.second,
+                durationMs = if (longTap) 680L else step.durationMs.coerceIn(35L, 170L)
+            )
 
-        dispatchCoordinateGesture(
-            coordinateStep,
-            onCompleted = { mainHandler.postDelayed(onDone, if (longTap) 180L else 90L) },
-            onCancelled = {
-                val clicked = node?.let { findClickableAncestor(it) ?: it }
-                    ?.takeIf { it.isVisibleToUser && it.isEnabled }
-                    ?.performAction(if (longTap) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK) == true
-                mainHandler.postDelayed(onDone, if (clicked) 120L else 90L)
+            val actionNode = node?.let { findClickableAncestor(it) ?: it }
+                ?.takeIf { it.isVisibleToUser && it.isEnabled }
+
+            // V8: ننفذ ACTION_CLICK أولًا عندما يكون العنصر واضحًا؛ هذا أدق للأزرار، الملفات، القلوب، القوائم، والمشغلات.
+            // إذا لم يدعم العنصر action أو فشل، نرجع مباشرة إلى dispatchGesture على الإحداثيات المحفوظة.
+            val actionId = if (longTap) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
+            val actionWorked = actionNode?.performAction(actionId) == true
+            if (actionWorked) {
+                mainHandler.postDelayed(onDone, if (longTap) 260L else 125L)
+                return@findBestNodeWithRetry
             }
-        )
+
+            dispatchCoordinateGesture(
+                coordinateStep,
+                onCompleted = { mainHandler.postDelayed(onDone, if (longTap) 210L else 115L) },
+                onCancelled = { mainHandler.postDelayed(onDone, 100L) }
+            )
+        }
     }
 
     private fun performTextStep(step: MacroStep, onDone: () -> Unit) {
@@ -543,57 +553,63 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             onDone()
             return
         }
-        val root = rootInActiveWindow
-        val selected = findBestNode(root, step.selector)
-        val editable = selected?.let { findEditableAncestor(it) }
-            ?: root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            ?: findEditableNode(root)
+        findBestNodeWithRetry(step.selector, timeoutMs = 1300L) { selected ->
+            val root = rootInActiveWindow
+            val editable = selected?.let { findEditableAncestor(it) }
+                ?: root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                ?: findEditableNode(root)
 
-        val setText = editable?.let { node ->
-            if (!node.isFocused) node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-            val args = Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-            }
-            node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        } == true
+            val setText = editable?.let { node ->
+                if (!node.isFocused) node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                val args = Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+                }
+                node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            } == true
 
-        if (setText) mainHandler.postDelayed(onDone, 160L) else performTapStep(
-            step.copy(type = MacroStep.TYPE_TAP, durationMs = 70L),
-            longTap = false,
-            onDone = { mainHandler.postDelayed(onDone, 160L) }
-        )
+            if (setText) mainHandler.postDelayed(onDone, 170L) else performTapStep(
+                step.copy(type = MacroStep.TYPE_TAP, durationMs = 70L),
+                longTap = false,
+                onDone = { mainHandler.postDelayed(onDone, 170L) }
+            )
+        }
     }
 
     private fun performProgressStep(step: MacroStep, onDone: () -> Unit) {
-        val root = rootInActiveWindow
-        val node = findBestNode(root, step.selector)
-        val progressSet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && node != null && !step.progressValue.isNaN()) {
-            val args = Bundle().apply {
-                putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, step.progressValue)
-            }
-            node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, args)
-        } else false
+        findBestNodeWithRetry(step.selector, timeoutMs = 1200L) { node ->
+            val progressSet = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && node != null && !step.progressValue.isNaN()) {
+                val args = Bundle().apply {
+                    putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, step.progressValue)
+                }
+                node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, args)
+            } else false
 
-        if (progressSet) {
-            mainHandler.postDelayed(onDone, 180L)
-        } else {
-            dispatchCoordinateGesture(step.copy(type = MacroStep.TYPE_SWIPE, durationMs = step.durationMs.coerceAtLeast(180L)), onDone, onDone)
+            if (progressSet) {
+                mainHandler.postDelayed(onDone, 190L)
+            } else {
+                dispatchCoordinateGesture(
+                    step.copy(type = MacroStep.TYPE_SWIPE, durationMs = step.durationMs.coerceAtLeast(190L)),
+                    onCompleted = { mainHandler.postDelayed(onDone, 120L) },
+                    onCancelled = { mainHandler.postDelayed(onDone, 120L) }
+                )
+            }
         }
     }
 
     private fun performScrollStep(step: MacroStep, onDone: () -> Unit) {
-        val root = rootInActiveWindow
-        val node = findBestNode(root, step.selector)
-        val scrollable = node?.let { findScrollableAncestor(it) } ?: findFirstScrollable(root)
-        val currentRect = scrollable?.safeBounds()?.takeIf { it.isUseful() }
-        val oldRect = step.selector.oldBounds()
-        val mapped = if (currentRect != null && oldRect.isUseful()) {
-            val start = remapPoint(oldRect, currentRect, step.startX, step.startY)
-            val end = remapPoint(oldRect, currentRect, step.endX, step.endY)
-            step.copy(startX = start.first, startY = start.second, endX = end.first, endY = end.second)
-        } else step
+        findBestNodeWithRetry(step.selector, timeoutMs = 1000L) { node ->
+            val root = rootInActiveWindow
+            val scrollable = node?.let { findScrollableAncestor(it) } ?: findFirstScrollable(root)
+            val currentRect = scrollable?.safeBounds()?.takeIf { it.isUseful() }
+            val oldRect = step.selector.oldBounds()
+            val mapped = if (currentRect != null && oldRect.isUseful()) {
+                val start = remapPoint(oldRect, currentRect, step.startX, step.startY)
+                val end = remapPoint(oldRect, currentRect, step.endX, step.endY)
+                step.copy(startX = start.first, startY = start.second, endX = end.first, endY = end.second)
+            } else step
 
-        runRepeatedSwipeOrScroll(mapped, scrollable, step.repeatCount.coerceAtLeast(1), onDone)
+            runRepeatedSwipeOrScroll(mapped, scrollable, step.repeatCount.coerceAtLeast(1), onDone)
+        }
     }
 
     private fun runRepeatedSwipeOrScroll(step: MacroStep, scrollable: AccessibilityNodeInfo?, remaining: Int, onDone: () -> Unit) {
@@ -647,6 +663,20 @@ class AutoFlowAccessibilityService : AccessibilityService() {
         }, mainHandler)
     }
 
+    private fun findBestNodeWithRetry(
+        selector: NodeSelector,
+        timeoutMs: Long,
+        startedAt: Long = SystemClock.uptimeMillis(),
+        onResult: (AccessibilityNodeInfo?) -> Unit
+    ) {
+        val node = findBestNode(rootInActiveWindow, selector)
+        if (node != null || SystemClock.uptimeMillis() - startedAt >= timeoutMs) {
+            onResult(node)
+            return
+        }
+        mainHandler.postDelayed({ findBestNodeWithRetry(selector, timeoutMs, startedAt, onResult) }, 70L)
+    }
+
     private fun selectorFromNode(node: AccessibilityNodeInfo, packageName: String): NodeSelector {
         val rect = node.safeBounds()
         val parent = node.parent
@@ -689,7 +719,7 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             for (i in 0 until node.childCount) visit(node.getChild(i))
         }
         visit(root)
-        return if (bestScore >= 28) best else null
+        return if (bestScore >= selector.minimumMatchScore()) best else null
     }
 
     private fun scoreNode(node: AccessibilityNodeInfo, selector: NodeSelector): Int {
@@ -719,11 +749,24 @@ class AutoFlowAccessibilityService : AccessibilityService() {
             val dx = abs(rect.centerX() - old.centerX())
             val dy = abs(rect.centerY() - old.centerY())
             val sizeDelta = abs(rect.width() - old.width()) + abs(rect.height() - old.height())
-            if (dx < 18 && dy < 18) score += 35 else if (dx < 90 && dy < 90) score += 16
-            if (sizeDelta < 40) score += 8
+            val overlap = overlapArea(old, rect)
+            if (dx < 18 && dy < 18) score += 42 else if (dx < 90 && dy < 90) score += 20 else if (dx < 180 && dy < 180) score += 8
+            if (sizeDelta < 40) score += 10 else if (sizeDelta < 140) score += 4
+            if (overlap > 0.62f) score += 28 else if (overlap > 0.28f) score += 12
         }
         if (!node.isVisibleToUser || !node.isEnabled) score -= 80
         return score
+    }
+
+    private fun overlapArea(a: Rect, b: Rect): Float {
+        if (!a.isUseful() || !b.isUseful()) return 0f
+        val left = max(a.left, b.left)
+        val top = max(a.top, b.top)
+        val right = min(a.right, b.right)
+        val bottom = min(a.bottom, b.bottom)
+        val intersection = max(0, right - left) * max(0, bottom - top)
+        val small = min(a.width() * a.height(), b.width() * b.height()).coerceAtLeast(1)
+        return intersection.toFloat() / small.toFloat()
     }
 
     private fun remapPoint(oldRect: Rect, newRect: Rect, x: Float, y: Float): Pair<Float, Float> {
@@ -734,6 +777,17 @@ class AutoFlowAccessibilityService : AccessibilityService() {
     }
 
     private fun normalized(value: String): String = value.lowercase().replace("\\s+".toRegex(), " ").trim()
+
+    private fun NodeSelector.minimumMatchScore(): Int {
+        // إذا كان لدينا viewId/text/description نحتاج درجة أعلى. إذا كان العنصر مجرد أيقونة أو Canvas
+        // نعتمد على class+bounds بدرجة أقل حتى لا نفقد الأيقونات الفرعية في المشغلات.
+        return when {
+            viewId.isNotBlank() || text.isNotBlank() || contentDescription.isNotBlank() -> 28
+            parentText.isNotBlank() || parentContentDescription.isNotBlank() -> 22
+            oldBounds().isUseful() -> 16
+            else -> 30
+        }
+    }
 
     private fun NodeSelector.signature(): String = listOf(viewId, text, contentDescription, className, parentText, parentContentDescription)
         .joinToString("|") { it.trim() }

@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 /**
  * Floating controller for recording.
  *
- * V7 لا يستخدم SYSTEM_ALERT_WINDOW ولا يضع طبقة شفافة على كامل الشاشة.
+ * V8 لا يستخدم SYSTEM_ALERT_WINDOW ولا يضع طبقة شفافة على كامل الشاشة.
  * يستخدم TYPE_ACCESSIBILITY_OVERLAY كفقاعة صغيرة فقط؛ لذلك لا يحجب الكيبورد ولا يجمد
  * نقرات التطبيقات. الفقاعة تلتقط اللمس داخل حدودها فقط، ويمكن سحبها أو الضغط عليها للإيقاف.
  */
