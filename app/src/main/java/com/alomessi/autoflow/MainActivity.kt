@@ -236,7 +236,7 @@ fun HeaderCard() {
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("AutoFlow Recorder", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-                Text("تسجيل وتنفيذ حركات الهاتف للأعمال اليومية", color = Color(0xFFD1D5DB), fontSize = 14.sp)
+                Text("V7 تسجيل ذكي للنقرات والسحب والمشغلات", color = Color(0xFFD1D5DB), fontSize = 14.sp)
             }
         }
     }
@@ -260,7 +260,7 @@ fun PermissionsCard(
                     Text("تفعيل Accessibility")
                 }
                 Text(
-                    text = "V5 لا يحتاج Overlay منفصل؛ الفقاعة تعمل من خدمة Accessibility بدون تجميد.",
+                    text = "V7 لا يستخدم طبقة حجب؛ فقاعة صغيرة فقط للإيقاف وتسجيل أدق للأيقونات والسلايدات.",
                     color = Color(0xFFCBD5E1),
                     modifier = Modifier.weight(1f),
                     fontSize = 12.sp
@@ -385,7 +385,7 @@ fun SafetyNotesCard() {
             Text("ملاحظات تشغيل مهمة", color = Color.White, fontWeight = FontWeight.Bold)
             Text("• التطبيق يعمل محليًا ولا يستخدم الإنترنت.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
             Text("• لا تسجل خطوات إدخال كلمات مرور أو بيانات حساسة.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
-            Text("• V5 يستخدم تسجيل خفيف بدون طبقة لمس كاملة، ويظهر مؤشر دائري صغير فقط.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+            Text("• V7 يستخدم Hybrid Recorder: عناصر Accessibility + إحداثيات العنصر + تنفيذ gestures عند الحاجة.", color = Color(0xFFCBD5E1), fontSize = 13.sp)
         }
     }
 }

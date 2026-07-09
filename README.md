@@ -1,23 +1,35 @@
-# AutoFlow Recorder V6 - Smart Action Recorder
+# AutoFlow Recorder V7 - Precision Hybrid Recorder
 
-AutoFlow Recorder is a private Android automation app built with Kotlin and Jetpack Compose.
+تطبيق Android خاص للاستخدام الشخصي لتسجيل وتنفيذ خطوات الأتمتة اليومية على الهاتف.
 
-## V6 changes
+## أهم تعديلات V7
 
-- Removed full-screen transparent overlay completely.
-- Does not use raw touch interception.
-- Records stable Accessibility actions: clicks, text changes, and scrolls.
-- Saves a smart node selector for every action: viewId, text, contentDescription, className, bounds.
-- Replays actions using ACTION_CLICK / ACTION_SCROLL_FORWARD / ACTION_SET_TEXT first.
-- Falls back to coordinate gestures only when a matching Accessibility node is not found.
-- Preserves user timing with delayBeforeMs while adding small safety delays between steps.
-- Floating bubble is only a tiny Accessibility overlay used to stop recording; it does not cover the screen.
+- تسجيل الضغطات من مصدر الحدث نفسه وليس دائمًا من الأب clickable، وهذا يحسن النقر على الأيقونات الفرعية مثل Play/Favorite/Back داخل المشغلات.
+- تنفيذ النقرات بإحداثيات العنصر الحالي أولًا عبر dispatchGesture ثم fallback إلى ACTION_CLICK.
+- دعم Long Click.
+- دعم السحب والتمرير مع repeatCount للحركات المتتالية.
+- دعم عناصر Progress/SeekBar عند توفر RangeInfo و ACTION_SET_PROGRESS.
+- دعم كتابة النصوص عبر ACTION_SET_TEXT.
+- لا توجد طبقة Overlay كاملة فوق الشاشة، فقط فقاعة صغيرة للإيقاف، حتى لا تتجمد الشاشة.
+- minSdk = 24 لأن dispatchGesture مدعوم من Android 7.0 وما بعده.
 
-## Important Android limitation
+## ملاحظة تقنية مهمة
 
-A normal Android APK cannot record raw touch coordinates from other apps without intercepting touch through an overlay, using privileged shell access, or using root-level input access. V6 avoids freezing by using a smart node-based recorder instead of a full-screen touch-capturing overlay.
+Android لا يسمح لتطبيق عادي بدون Root/Shizuku بتسجيل اللمس الخام 100% من النظام دون اعتراض الشاشة. لذلك يستخدم V7 أسلوب Hybrid:
 
-## Build
+1. Accessibility node selectors.
+2. إحداثيات العنصر الحالي.
+3. fallback إلى ACTION_CLICK/ACTION_SCROLL/ACTION_SET_TEXT.
 
-Use GitHub Actions workflow: `.github/workflows/android-build.yml`
+هذا هو أفضل مسار عملي لتطبيق APK عادي يعمل بدون Root وبدون تجميد.
 
+## البناء
+
+```bash
+gradle clean :app:assembleDebug --stacktrace --no-configuration-cache
+```
+
+## بعد التثبيت
+
+- أوقف خدمة Accessibility ثم شغلها من جديد.
+- احذف المهام القديمة وسجل مهام جديدة، لأن V7 يخزن بيانات selector أوسع من الإصدارات السابقة.

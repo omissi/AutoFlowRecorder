@@ -9,13 +9,21 @@ data class NodeSelector(
     val text: String = "",
     val contentDescription: String = "",
     val className: String = "",
+    val parentText: String = "",
+    val parentContentDescription: String = "",
     val boundsLeft: Int = 0,
     val boundsTop: Int = 0,
     val boundsRight: Int = 0,
     val boundsBottom: Int = 0,
+    val parentBoundsLeft: Int = 0,
+    val parentBoundsTop: Int = 0,
+    val parentBoundsRight: Int = 0,
+    val parentBoundsBottom: Int = 0,
     val clickable: Boolean = false,
     val scrollable: Boolean = false,
-    val editable: Boolean = false
+    val editable: Boolean = false,
+    val selected: Boolean = false,
+    val enabled: Boolean = true
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("packageName", packageName)
@@ -23,13 +31,21 @@ data class NodeSelector(
         .put("text", text)
         .put("contentDescription", contentDescription)
         .put("className", className)
+        .put("parentText", parentText)
+        .put("parentContentDescription", parentContentDescription)
         .put("boundsLeft", boundsLeft)
         .put("boundsTop", boundsTop)
         .put("boundsRight", boundsRight)
         .put("boundsBottom", boundsBottom)
+        .put("parentBoundsLeft", parentBoundsLeft)
+        .put("parentBoundsTop", parentBoundsTop)
+        .put("parentBoundsRight", parentBoundsRight)
+        .put("parentBoundsBottom", parentBoundsBottom)
         .put("clickable", clickable)
         .put("scrollable", scrollable)
         .put("editable", editable)
+        .put("selected", selected)
+        .put("enabled", enabled)
 
     companion object {
         fun fromJson(json: JSONObject?): NodeSelector {
@@ -40,13 +56,21 @@ data class NodeSelector(
                 text = json.optString("text", ""),
                 contentDescription = json.optString("contentDescription", ""),
                 className = json.optString("className", ""),
+                parentText = json.optString("parentText", ""),
+                parentContentDescription = json.optString("parentContentDescription", ""),
                 boundsLeft = json.optInt("boundsLeft", 0),
                 boundsTop = json.optInt("boundsTop", 0),
                 boundsRight = json.optInt("boundsRight", 0),
                 boundsBottom = json.optInt("boundsBottom", 0),
+                parentBoundsLeft = json.optInt("parentBoundsLeft", 0),
+                parentBoundsTop = json.optInt("parentBoundsTop", 0),
+                parentBoundsRight = json.optInt("parentBoundsRight", 0),
+                parentBoundsBottom = json.optInt("parentBoundsBottom", 0),
                 clickable = json.optBoolean("clickable", false),
                 scrollable = json.optBoolean("scrollable", false),
-                editable = json.optBoolean("editable", false)
+                editable = json.optBoolean("editable", false),
+                selected = json.optBoolean("selected", false),
+                enabled = json.optBoolean("enabled", true)
             )
         }
     }
@@ -63,6 +87,8 @@ data class MacroStep(
     val text: String = "",
     val selector: NodeSelector = NodeSelector(),
     val direction: String = "",
+    val progressValue: Float = Float.NaN,
+    val repeatCount: Int = 1,
     val description: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject()
@@ -76,12 +102,16 @@ data class MacroStep(
         .put("text", text)
         .put("selector", selector.toJson())
         .put("direction", direction)
+        .put("progressValue", if (progressValue.isNaN()) JSONObject.NULL else progressValue.toDouble())
+        .put("repeatCount", repeatCount)
         .put("description", description)
 
     companion object {
         const val TYPE_TAP = "tap"
+        const val TYPE_LONG_TAP = "long_tap"
         const val TYPE_SWIPE = "swipe"
         const val TYPE_TEXT = "text"
+        const val TYPE_PROGRESS = "progress"
         const val TYPE_WAIT = "wait"
 
         const val DIR_FORWARD = "forward"
@@ -100,6 +130,8 @@ data class MacroStep(
             text = json.optString("text", ""),
             selector = NodeSelector.fromJson(json.optJSONObject("selector")),
             direction = json.optString("direction", ""),
+            progressValue = json.optDouble("progressValue", Double.NaN).toFloat(),
+            repeatCount = json.optInt("repeatCount", 1).coerceIn(1, 40),
             description = json.optString("description", "")
         )
     }
