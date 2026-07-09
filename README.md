@@ -1,28 +1,23 @@
-# AutoFlow Recorder V6
+# AutoFlow Recorder V6 - Smart Action Recorder
 
-نسخة V6 تعيد بناء منطق التسجيل والتنفيذ بطريقة أكثر احترافية واستقرارًا.
+AutoFlow Recorder is a private Android automation app built with Kotlin and Jetpack Compose.
 
-## ما الجديد في V6
+## V6 changes
 
-- لا توجد أي طبقة لمس شفافة بكامل الشاشة.
-- فقاعة دائرية صغيرة فقط من نوع Accessibility Overlay للإيقاف أو متابعة العداد.
-- تسجيل النقرات عبر Accessibility node selector: viewId، النص، الوصف، className، bounds.
-- حفظ إحداثيات احتياطية مع أبعاد الشاشة لاستخدامها عند فشل العثور على نفس العنصر.
-- إعادة التنفيذ تستخدم ACTION_CLICK / ACTION_SET_TEXT / ACTION_SCROLL عندما تكون العناصر متاحة.
-- عند تعذر تنفيذ الأمر بشكل دلالي يتم الرجوع إلى dispatchGesture بإحداثيات scaled حسب حجم الشاشة.
-- حفظ التوقيت بين الخطوات بدقة أكبر لتقليل التخطي والتأخير.
-- تسجيل السحب من TYPE_VIEW_SCROLLED وتحويله إلى Scroll action أو swipe احتياطي.
+- Removed full-screen transparent overlay completely.
+- Does not use raw touch interception.
+- Records stable Accessibility actions: clicks, text changes, and scrolls.
+- Saves a smart node selector for every action: viewId, text, contentDescription, className, bounds.
+- Replays actions using ACTION_CLICK / ACTION_SCROLL_FORWARD / ACTION_SET_TEXT first.
+- Falls back to coordinate gestures only when a matching Accessibility node is not found.
+- Preserves user timing with delayBeforeMs while adding small safety delays between steps.
+- Floating bubble is only a tiny Accessibility overlay used to stop recording; it does not cover the screen.
 
-## ملاحظة تقنية مهمة
+## Important Android limitation
 
-Android لا يسمح لتطبيق عادي بالتقاط كل لمسة خام raw touch داخل جميع التطبيقات بدون Root أو ADB/Shizuku أو طبقة Overlay تستهلك اللمس. لذلك V6 يستخدم أفضل أسلوب مستقر داخل APK عادي: تسجيل دلالي للعناصر مع fallback بالإحداثيات.
+A normal Android APK cannot record raw touch coordinates from other apps without intercepting touch through an overlay, using privileged shell access, or using root-level input access. V6 avoids freezing by using a smart node-based recorder instead of a full-screen touch-capturing overlay.
 
-## الاستخدام
+## Build
 
-1. ثبّت APK الجديد.
-2. من إعدادات Accessibility أوقف AutoFlow Recorder Service ثم شغّله من جديد.
-3. افتح التطبيق واختر التطبيق المستهدف.
-4. اضغط بدء التسجيل.
-5. نفّذ النقرات والسحب طبيعيًا.
-6. اضغط الفقاعة الصغيرة لإيقاف التسجيل.
-7. نفذ المهمة من قائمة المهام.
+Use GitHub Actions workflow: `.github/workflows/android-build.yml`
+

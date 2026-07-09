@@ -3,6 +3,55 @@ package com.alomessi.autoflow.data
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class NodeSelector(
+    val packageName: String = "",
+    val viewId: String = "",
+    val text: String = "",
+    val contentDescription: String = "",
+    val className: String = "",
+    val boundsLeft: Int = 0,
+    val boundsTop: Int = 0,
+    val boundsRight: Int = 0,
+    val boundsBottom: Int = 0,
+    val clickable: Boolean = false,
+    val scrollable: Boolean = false,
+    val editable: Boolean = false
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("packageName", packageName)
+        .put("viewId", viewId)
+        .put("text", text)
+        .put("contentDescription", contentDescription)
+        .put("className", className)
+        .put("boundsLeft", boundsLeft)
+        .put("boundsTop", boundsTop)
+        .put("boundsRight", boundsRight)
+        .put("boundsBottom", boundsBottom)
+        .put("clickable", clickable)
+        .put("scrollable", scrollable)
+        .put("editable", editable)
+
+    companion object {
+        fun fromJson(json: JSONObject?): NodeSelector {
+            if (json == null) return NodeSelector()
+            return NodeSelector(
+                packageName = json.optString("packageName", ""),
+                viewId = json.optString("viewId", ""),
+                text = json.optString("text", ""),
+                contentDescription = json.optString("contentDescription", ""),
+                className = json.optString("className", ""),
+                boundsLeft = json.optInt("boundsLeft", 0),
+                boundsTop = json.optInt("boundsTop", 0),
+                boundsRight = json.optInt("boundsRight", 0),
+                boundsBottom = json.optInt("boundsBottom", 0),
+                clickable = json.optBoolean("clickable", false),
+                scrollable = json.optBoolean("scrollable", false),
+                editable = json.optBoolean("editable", false)
+            )
+        }
+    }
+}
+
 data class MacroStep(
     val type: String,
     val startX: Float,
@@ -12,18 +61,9 @@ data class MacroStep(
     val durationMs: Long,
     val delayBeforeMs: Long,
     val text: String = "",
-    val packageName: String = "",
-    val className: String = "",
-    val viewId: String = "",
-    val nodeText: String = "",
-    val contentDescription: String = "",
-    val boundsLeft: Int = 0,
-    val boundsTop: Int = 0,
-    val boundsRight: Int = 0,
-    val boundsBottom: Int = 0,
-    val screenWidth: Int = 0,
-    val screenHeight: Int = 0,
-    val semanticAction: String = ""
+    val selector: NodeSelector = NodeSelector(),
+    val direction: String = "",
+    val description: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("type", type)
@@ -34,34 +74,20 @@ data class MacroStep(
         .put("durationMs", durationMs)
         .put("delayBeforeMs", delayBeforeMs)
         .put("text", text)
-        .put("packageName", packageName)
-        .put("className", className)
-        .put("viewId", viewId)
-        .put("nodeText", nodeText)
-        .put("contentDescription", contentDescription)
-        .put("boundsLeft", boundsLeft)
-        .put("boundsTop", boundsTop)
-        .put("boundsRight", boundsRight)
-        .put("boundsBottom", boundsBottom)
-        .put("screenWidth", screenWidth)
-        .put("screenHeight", screenHeight)
-        .put("semanticAction", semanticAction)
+        .put("selector", selector.toJson())
+        .put("direction", direction)
+        .put("description", description)
 
     companion object {
-        const val TYPE_LAUNCH = "launch"
         const val TYPE_TAP = "tap"
-        const val TYPE_LONG_TAP = "longTap"
         const val TYPE_SWIPE = "swipe"
         const val TYPE_TEXT = "text"
         const val TYPE_WAIT = "wait"
 
-        const val ACTION_CLICK = "click"
-        const val ACTION_LONG_CLICK = "longClick"
-        const val ACTION_SCROLL_FORWARD = "scrollForward"
-        const val ACTION_SCROLL_BACKWARD = "scrollBackward"
-        const val ACTION_SCROLL_LEFT = "scrollLeft"
-        const val ACTION_SCROLL_RIGHT = "scrollRight"
-        const val ACTION_SET_TEXT = "setText"
+        const val DIR_FORWARD = "forward"
+        const val DIR_BACKWARD = "backward"
+        const val DIR_LEFT = "left"
+        const val DIR_RIGHT = "right"
 
         fun fromJson(json: JSONObject): MacroStep = MacroStep(
             type = json.optString("type", TYPE_TAP),
@@ -72,18 +98,9 @@ data class MacroStep(
             durationMs = json.optLong("durationMs", 80L).coerceAtLeast(1L),
             delayBeforeMs = json.optLong("delayBeforeMs", 250L).coerceAtLeast(0L),
             text = json.optString("text", ""),
-            packageName = json.optString("packageName", ""),
-            className = json.optString("className", ""),
-            viewId = json.optString("viewId", ""),
-            nodeText = json.optString("nodeText", ""),
-            contentDescription = json.optString("contentDescription", ""),
-            boundsLeft = json.optInt("boundsLeft", 0),
-            boundsTop = json.optInt("boundsTop", 0),
-            boundsRight = json.optInt("boundsRight", 0),
-            boundsBottom = json.optInt("boundsBottom", 0),
-            screenWidth = json.optInt("screenWidth", 0),
-            screenHeight = json.optInt("screenHeight", 0),
-            semanticAction = json.optString("semanticAction", "")
+            selector = NodeSelector.fromJson(json.optJSONObject("selector")),
+            direction = json.optString("direction", ""),
+            description = json.optString("description", "")
         )
     }
 }
@@ -95,15 +112,19 @@ data class Macro(
     val createdAt: Long,
     val steps: List<MacroStep>
 ) {
-    fun toJson(): JSONObject = JSONObject()
-        .put("id", id)
-        .put("name", name)
-        .put("targetPackage", targetPackage)
-        .put("createdAt", createdAt)
-        .put("steps", JSONArray().apply { steps.forEach { put(it.toJson()) } })
+    fun toJson(): JSONObject {
+        val stepsArray = JSONArray()
+        steps.forEach { stepsArray.put(it.toJson()) }
+        return JSONObject()
+            .put("id", id)
+            .put("name", name)
+            .put("targetPackage", targetPackage)
+            .put("createdAt", createdAt)
+            .put("steps", stepsArray)
+    }
 
     companion object {
-        fun create(name: String, targetPackage: String): Macro = Macro(
+        fun empty(name: String, targetPackage: String): Macro = Macro(
             id = System.currentTimeMillis(),
             name = name.ifBlank { "مهمة جديدة" },
             targetPackage = targetPackage.trim(),
